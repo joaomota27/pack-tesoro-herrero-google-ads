@@ -1,7 +1,8 @@
 (() => {
-  const professionalCheckout = 'https://pay.hotmart.com/V107124548Y?off=x0snxq86&checkoutMode=10';
-  const basicCheckout = 'https://pay.hotmart.com/V107124548Y?off=oyurn19d&checkoutMode=10';
-  const standardProfessionalCheckout = 'https://pay.hotmart.com/V107124548Y?off=z1ax73fa&checkoutMode=10';
+  // ===== PON AQUÍ TUS LINKS DE HOTMART =====
+  const professionalCheckout = 'https://pay.hotmart.com/V107124548Y?off=dfv01ss4&checkoutMode=10';  // oferta de 149 MXN
+  const basicCheckout = 'https://pay.hotmart.com/V107124548Y?off=v6me9zrv&checkoutMode=10';         // oferta de 99 MXN
+  const standardProfessionalCheckout = professionalCheckout;
   const trackingKeys = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'sck', 'xcod', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
   const trackingStorageKey = 'hotmart-checkout-tracking';
 
@@ -41,6 +42,7 @@
   }
 
   const goTo = (url) => {
+    if (!url) { alert('PRUEBA: falta poner el link de Hotmart en js/checkout-flow.js'); return; }
     const checkout = new URL(url);
     getTrackingParameters().forEach((value, key) => {
       if (!checkout.searchParams.has(key)) checkout.searchParams.set(key, value);
@@ -62,16 +64,16 @@
         <img src="images/pack-hero-560-Ds-o04m7.webp" alt="Pack Tesoro del Herrero - Kit Profesional">
         <p>Suma <strong>+1.000 proyectos extras</strong> y los <strong>4 bonos exclusivos</strong> al Kit Profesional.</p>
         <div class="checkout-upsell-price">
-          <small>Valor real <s>US$49.90</s> · Oferta especial solo en esta página</small>
-          <b><span>US$</span>12.90</b>
-          <small>Ahorra frente al precio normal · Acceso de por vida</small>
+          <small>Por solo 50 pesos más</small>
+          <b><span>$</span>149 <span>MXN</span></b>
+          <small>IVA incluido · Pago único</small>
         </div>
         <ul>
           <li>+1.000 proyectos extras (total +4.000)</li>
-          <li>BONO 1: Planilla automática de precios</li>
-          <li>BONO 2: Lista de proveedores confiables</li>
-          <li>BONO 3: Guía: cuánto cobrar sin perder dinero</li>
-          <li>BONO 4: Proyectos más solicitados en ciudades pequeñas</li>
+          <li>BONO 1: Guía para presentar muebles de metalón</li>
+          <li>BONO 2: Guía completa de precios para muebles industriales</li>
+          <li>BONO 3: Los 10 mayores errores de un herrero principiante</li>
+          <li>BONO 4: Tipos de acero y sus aplicaciones</li>
           <li>Acceso digital de por vida</li>
         </ul>
         <button type="button" class="checkout-upsell-professional">¡SÍ! QUIERO EL PACK COMPLETO</button>
