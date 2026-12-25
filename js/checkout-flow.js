@@ -47,7 +47,9 @@
     getTrackingParameters().forEach((value, key) => {
       if (!checkout.searchParams.has(key)) checkout.searchParams.set(key, value);
     });
-    window.location.assign(checkout.toString());
+    // Control: grava a origem do anúncio (src/sck) no link do checkout
+    const finalUrl = checkout.toString();
+    window.location.assign(window.plCheckoutUrl ? window.plCheckoutUrl(finalUrl) : finalUrl);
   };
 
   function createUpsellModal() {
