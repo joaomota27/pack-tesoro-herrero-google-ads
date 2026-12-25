@@ -48,8 +48,11 @@
       if (!checkout.searchParams.has(key)) checkout.searchParams.set(key, value);
     });
     // Control: grava a origem do anúncio (src/sck) no link do checkout
-    const finalUrl = checkout.toString();
-    window.location.assign(window.plCheckoutUrl ? window.plCheckoutUrl(finalUrl) : finalUrl);
+    let finalUrl = checkout.toString();
+    if (window.plCheckoutUrl) finalUrl = window.plCheckoutUrl(finalUrl);
+    // Control: registra o clique no mapa de dobras e liga a visita à venda (xcod)
+    if (window.ctlCheckoutUrl) finalUrl = window.ctlCheckoutUrl(finalUrl);
+    window.location.assign(finalUrl);
   };
 
   function createUpsellModal() {

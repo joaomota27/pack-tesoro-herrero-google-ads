@@ -46,4 +46,61 @@ fbq('trackSingle', '1516663973024336', 'PageView');
   window.plCheckoutUrl = function (url) { var el = document.createElement('a'); el.href = url; fix(el); return el.href; };
 })();
 </script>
+<script defer>
+/* Control — retenção por dobra (não guarda dado pessoal) */
+(function () {
+  var E = "https://control.casavittroface.workers.dev/api/track", K = 'ctl_visit', P = location.host + location.pathname;
+  if (!navigator.sendBeacon) return;
+  var st = null;
+  try { st = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}
+  if (!st || st.page !== P) {
+    var u = {}, q = new URLSearchParams(location.search);
+    try { u = JSON.parse(localStorage.getItem('pl_utm') || '{}'); } catch (e) {}
+    st = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6), page: P,
+      device: innerWidth < 768 || /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+      folds: 1, max: 1, sec: 0, clicked: false, cf: null, cl: null,
+      src: q.get('utm_source') || u.utm_source || null, camp: q.get('utm_campaign') || u.utm_campaign || null };
+  }
+  function H() { return Math.max(innerHeight, 1); }
+  function folds() { return Math.max(1, Math.ceil(document.documentElement.scrollHeight / H())); }
+  function upd() { st.folds = folds(); var f = Math.min(st.folds, Math.floor(scrollY / H() + 0.5) + 1); if (f > st.max) st.max = f; }
+  var busy = false;
+  addEventListener('scroll', function () { if (!busy) { busy = true; requestAnimationFrame(function () { busy = false; upd(); }); } }, { passive: true });
+  var t0 = document.visibilityState === 'visible' ? Date.now() : 0;
+  function tick() { if (t0) { st.sec += Math.round((Date.now() - t0) / 1000); t0 = document.visibilityState === 'visible' ? Date.now() : 0; } }
+  function send() {
+    tick(); upd();
+    try { sessionStorage.setItem(K, JSON.stringify(st)); } catch (e) {}
+    try { navigator.sendBeacon(E, JSON.stringify(st)); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(); else t0 = Date.now(); });
+  addEventListener('pagehide', send);
+  function fix(a) {
+    try { var x = new URL(a.href); if (!/(^|\.)hotmart\.com$/.test(x.hostname)) return;
+      if (x.searchParams.get('xcod') !== st.id) { x.searchParams.set('xcod', st.id); a.href = x.toString(); } } catch (e) {}
+  }
+  var last = null;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('a,button');
+    if (b) last = { y: scrollY + (e.clientY || 0), t: b.innerText || b.textContent };
+    var a = e.target.closest && e.target.closest('a[href*="hotmart.com"]'); if (!a) return;
+    fix(a); upd(); st.clicked = true;
+    st.cf = Math.min(st.folds, Math.floor((scrollY + (e.clientY || 0)) / H()) + 1);
+    st.cl = (a.innerText || a.getAttribute('aria-label') || 'Botão').replace(/\s+/g, ' ').trim().slice(0, 60);
+    send();
+  }, true);
+  function all() { document.querySelectorAll('a[href*="hotmart.com"]').forEach(fix); }
+  new MutationObserver(all).observe(document.documentElement, { childList: true, subtree: true });
+  all(); upd();
+  window.ctlVisitId = st.id;
+  /* checkout aberto por JavaScript: location.href = ctlCheckoutUrl(url) */
+  window.ctlCheckoutUrl = function (url) {
+    var a = document.createElement('a'); a.href = url; fix(a); upd(); st.clicked = true;
+    st.cf = last ? Math.min(st.folds, Math.floor(last.y / H()) + 1) : st.max;
+    st.cl = ((last && last.t) || 'Botão').replace(/\s+/g, ' ').trim().slice(0, 60);
+    send();
+    return a.href;
+  };
+})();
+</script>
 </body></html>
