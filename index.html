@@ -46,59 +46,99 @@ fbq('trackSingle', '1516663973024336', 'PageView');
   window.plCheckoutUrl = function (url) { var el = document.createElement('a'); el.href = url; fix(el); return el.href; };
 })();
 </script>
-<script defer>
-/* Control — retenção por dobra (não guarda dado pessoal) */
+<script>
+/* Control — retenção por dobra v2 (não guarda dado pessoal) */
 (function () {
-  var E = "https://control.casavittroface.workers.dev/api/track", K = 'ctl_visit', P = location.host + location.pathname;
-  if (!navigator.sendBeacon) return;
+  var E = "https://control.casavittroface.workers.dev/api/track", K = 'ctl_visit', P = location.host + location.pathname, D = document, R = D.documentElement;
+  if (!navigator.sendBeacon || navigator.webdriver || /(google|bing|ads|yandex|apple|semrush|ahrefs|petal|telegram|twitter)bot|crawler|spider|facebookexternalhit|lighthouse|headless/i.test(navigator.userAgent)) return;
   var st = null;
   try { st = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}
   if (!st || st.page !== P) {
     var u = {}, q = new URLSearchParams(location.search);
     try { u = JSON.parse(localStorage.getItem('pl_utm') || '{}'); } catch (e) {}
+    if (!u.t || Date.now() - u.t > 7 * 864e5) u = {};
     st = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6), page: P,
       device: innerWidth < 768 || /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
       folds: 1, max: 1, sec: 0, clicked: false, cf: null, cl: null,
       src: q.get('utm_source') || u.utm_source || null, camp: q.get('utm_campaign') || u.utm_campaign || null };
   }
-  function H() { return Math.max(innerHeight, 1); }
-  function folds() { return Math.max(1, Math.ceil(document.documentElement.scrollHeight / H())); }
-  function upd() { st.folds = folds(); var f = Math.min(st.folds, Math.floor(scrollY / H() + 0.5) + 1); if (f > st.max) st.max = f; }
+  /* content-visibility chuta a altura do que ainda não apareceu e a página "cresce" ao rolar */
+  var css = D.createElement('style'); css.textContent = '*{content-visibility:visible!important}'; D.head.appendChild(css);
+  /* altura da tela travada: a barra de endereço some ao rolar e mudaria o tamanho da dobra */
+  var vw = 0, vh = 0;
+  function H() {
+    if (vh < 100 || innerWidth !== vw) {
+      var before = vh, r = st.folds > 1 ? (Math.min(st.max, st.folds) - 1) / (st.folds - 1) : 0;
+      vw = innerWidth; vh = Math.max(innerHeight, 1);
+      /* girou o celular: converte o que já foi visto para o novo tamanho de dobra */
+      if (before >= 100) { st.folds = folds(); st.max = 1 + Math.round(r * (st.folds - 1)); }
+    }
+    return vh;
+  }
+  function folds() { return Math.max(1, Math.ceil(R.scrollHeight / vh)); }
+  function upd() {
+    var h = H(), f = Math.floor(scrollY / h + 0.5) + 1;
+    st.folds = folds();
+    if (scrollY > 0 && scrollY + innerHeight >= R.scrollHeight - 40) f = st.folds;
+    f = Math.min(st.folds, Math.max(1, f));
+    if (f > st.max) { st.max = f; soon(); }
+  }
+  var ms = st.sec * 1000, t0 = 0, sent = '', lastSend = 0, timer = 0, ready = false;
+  function visible() { return D.visibilityState === 'visible'; }
+  function start() { if (visible() && !t0) t0 = Date.now(); }
+  function tick() { if (t0) { ms += Date.now() - t0; t0 = Date.now(); st.sec = Math.round(ms / 1000); } }
+  function send() {
+    clearTimeout(timer); timer = 0; upd(); clearTimeout(timer); timer = 0; tick();
+    var b = JSON.stringify(st);
+    if (b === sent) return;
+    try { sessionStorage.setItem(K, b); } catch (e) {}
+    try { if (navigator.sendBeacon(E, b)) { sent = b; lastSend = Date.now(); } } catch (e) {}
+  }
+  /* avançou na página: envia, no máximo uma vez a cada 2 s */
+  function soon() { if (ready && !timer) timer = setTimeout(send, Math.max(300, lastSend + 2000 - Date.now())); }
+  function leave() { send(); t0 = 0; }
+  function first() {
+    start();
+    if (ready || !visible()) return;
+    ready = true;
+    [1, 10, 30, 60, 120, 300].forEach(function (s) { setTimeout(function () { if (visible()) send(); }, s * 1000); });
+  }
   var busy = false;
   addEventListener('scroll', function () { if (!busy) { busy = true; requestAnimationFrame(function () { busy = false; upd(); }); } }, { passive: true });
-  var t0 = document.visibilityState === 'visible' ? Date.now() : 0;
-  function tick() { if (t0) { st.sec += Math.round((Date.now() - t0) / 1000); t0 = document.visibilityState === 'visible' ? Date.now() : 0; } }
-  function send() {
-    tick(); upd();
-    try { sessionStorage.setItem(K, JSON.stringify(st)); } catch (e) {}
-    try { navigator.sendBeacon(E, JSON.stringify(st)); } catch (e) {}
-  }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(); else t0 = Date.now(); });
-  addEventListener('pagehide', send);
+  D.addEventListener('visibilitychange', function () { if (visible()) first(); else leave(); });
+  addEventListener('pagehide', leave);
+  addEventListener('pageshow', first);
   function fix(a) {
     try { var x = new URL(a.href); if (!/(^|\.)hotmart\.com$/.test(x.hostname)) return;
       if (x.searchParams.get('xcod') !== st.id) { x.searchParams.set('xcod', st.id); a.href = x.toString(); } } catch (e) {}
   }
+  /* onde fica o botão clicado; em pop-up vale o botão da página que abriu o pop-up */
   var last = null;
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('a,button');
-    if (b) last = { y: scrollY + (e.clientY || 0), t: b.innerText || b.textContent };
-    var a = e.target.closest && e.target.closest('a[href*="hotmart.com"]'); if (!a) return;
-    fix(a); upd(); st.clicked = true;
-    st.cf = Math.min(st.folds, Math.floor((scrollY + (e.clientY || 0)) / H()) + 1);
-    st.cl = (a.innerText || a.getAttribute('aria-label') || 'Botão').replace(/\s+/g, ' ').trim().slice(0, 60);
+  function mark(el) {
+    var r = el.getBoundingClientRect(), y = scrollY + r.top + r.height / 2, n = el, fixed = false;
+    while (n && n !== R) { if (getComputedStyle(n).position === 'fixed') { fixed = true; break; } n = n.parentElement; }
+    if (fixed && last && Math.abs(last.s - scrollY) < 50) y = last.y;
+    last = { y: y, s: scrollY, t: el.innerText || el.getAttribute('aria-label') || el.textContent };
+  }
+  function buy() {
+    upd(); st.clicked = true;
+    st.cf = last ? Math.min(st.folds, Math.max(1, Math.floor(last.y / H()) + 1)) : st.max;
+    st.cl = ((last && last.t) || 'Botão').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (st.cf > st.max) st.max = st.cf;
     send();
+  }
+  D.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('a,button'); if (!b) return;
+    mark(b);
+    if (b.matches('a[href*="hotmart.com"]')) { fix(b); buy(); }
   }, true);
-  function all() { document.querySelectorAll('a[href*="hotmart.com"]').forEach(fix); }
-  new MutationObserver(all).observe(document.documentElement, { childList: true, subtree: true });
-  all(); upd();
+  function all() { D.querySelectorAll('a[href*="hotmart.com"]').forEach(fix); }
+  new MutationObserver(all).observe(R, { childList: true, subtree: true });
+  all(); upd(); first();
   window.ctlVisitId = st.id;
   /* checkout aberto por JavaScript: location.href = ctlCheckoutUrl(url) */
   window.ctlCheckoutUrl = function (url) {
-    var a = document.createElement('a'); a.href = url; fix(a); upd(); st.clicked = true;
-    st.cf = last ? Math.min(st.folds, Math.floor(last.y / H()) + 1) : st.max;
-    st.cl = ((last && last.t) || 'Botão').replace(/\s+/g, ' ').trim().slice(0, 60);
-    send();
+    var a = D.createElement('a'); a.href = url; fix(a); buy();
     return a.href;
   };
 })();
